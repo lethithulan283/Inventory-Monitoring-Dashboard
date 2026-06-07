@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Inventory Monitoring Dashboard — Thu Lan</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:     #F7F5F2;
+      --bg2:    #EEEAE4;
+      --bg3:    #E4DED6;
+      --white:  #FFFFFF;
+      --text:   #2C2A27;
+      --text2:  #5C5852;
+      --text3:  #8C8880;
+      --accent: #7BA7BC;
+      --green:  #A8C5B5;
+      --amber:  #C4A882;
+      --rose:   #D98B8B;
+      --red-bg: #FCEAEA;
+      --red-bd: #E8A8A8;
+      --red-tx: #8A3030;
+      --warn-bg:#FFF4E0;
+      --warn-bd:#E8C97A;
+      --warn-tx:#8A6200;
+      --ok-bg:  #EBF5EF;
+      --ok-bd:  #A8C5B5;
+      --ok-tx:  #2F5E41;
+      --border: rgba(44,42,39,0.11);
+      --shadow: 0 2px 12px rgba(44,42,39,0.07);
+    }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ─── HEADER ─── */
+    header {
+      background: var(--white);
+      border-bottom: 1px solid var(--border);
+      padding: 0 32px;
+      position: sticky; top: 0; z-index: 50;
+    }
+    .header-inner {
+      max-width: 1120px; margin: 0 auto;
+      height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    }
+    .header-left { display: flex; align-items: center; gap: 12px; }
+    .avatar {
+      width: 32px; height: 32px; border-radius: 50%;
+      background: var(--green); color: #2F5E41;
+      font-family: 'DM Serif Display', serif; font-size: 13px;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .header-title { font-size: 15px; font-weight: 500; }
+    .header-sub   { font-size: 11px; color: var(--text3); }
+    .header-right { display: flex; align-items: center; gap: 8px; }
+    .hbadge {
+      font-size: 11px; padding: 4px 11px; border-radius: 20px;
+      border: 1px solid var(--border); background: var(--bg2); color: var(--text3);
+    }
+    .hbadge.alert { background: var(--red-bg); border-color: var(--red-bd); color: var(--red-tx); font-weight: 500; }
+    .hbadge.ok    { background: var(--ok-bg);  border-color: var(--ok-bd);  color: var(--ok-tx); }
+
+    /* ─── FILTER BAR ─── */
+    .filter-bar { background: var(--white); border-bottom: 1px solid var(--border); padding: 0 32px; }
+    .filter-inner {
+      max-width: 1120px; margin: 0 auto;
+      height: 44px; display: flex; align-items: center; gap: 20px;
+    }
+    .filter-label { font-size: 12px; color: var(--text3); }
+    .filter-btns  { display: flex; gap: 6px; }
+    .fbtn {
+      font-size: 12px; font-family: 'DM Sans', sans-serif;
+      padding: 4px 13px; border-radius: 20px;
+      border: 1px solid var(--border); background: var(--bg2); color: var(--text2); cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+    .fbtn.active, .fbtn:hover { background: var(--green); color: var(--ok-tx); border-color: var(--green); }
+    .sep { width: 1px; height: 20px; background: var(--border); }
+    .cat-select {
+      font-size: 12px; font-family: 'DM Sans', sans-serif;
+      border: 1px solid var(--border); border-radius: 6px;
+      background: var(--bg2); color: var(--text2); padding: 4px 10px; cursor: pointer;
+    }
+
+    /* ─── LAYOUT ─── */
+    main { max-width: 1120px; margin: 0 auto; padding: 24px 32px 60px; }
+
+    /* ─── KPI ROW ─── */
+    .kpi-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 20px; }
+    .kpi {
+      background: var(--white); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px;
+    }
+    .kpi.alert-card { background: var(--red-bg); border-color: var(--red-bd); }
+    .kpi.warn-card  { background: var(--warn-bg); border-color: var(--warn-bd); }
+    .kpi-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text3); margin-bottom: 8px; }
+    .kpi.alert-card .kpi-label { color: var(--red-tx); }
+    .kpi.warn-card  .kpi-label { color: var(--warn-tx); }
+    .kpi-value { font-family: 'DM Serif Display', serif; font-size: 22px; color: var(--text); line-height: 1; margin-bottom: 5px; }
+    .kpi.alert-card .kpi-value { color: var(--red-tx); }
+    .kpi.warn-card  .kpi-value { color: var(--warn-tx); }
+    .kpi-delta { font-size: 11px; color: var(--text3); }
+    .kpi-delta.up   { color: #6A9E7C; }
+    .kpi-delta.down { color: var(--rose); }
+    .kpi-delta.warn { color: var(--warn-tx); }
+    .kpi-delta.red  { color: var(--red-tx); }
+
+    /* ─── GRID HELPERS ─── */
+    .row-2-1 { display: grid; grid-template-columns: 2fr 1fr; gap: 14px; margin-bottom: 14px; }
+    .row-3   { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+    .row-1   { margin-bottom: 14px; }
+
+    .card {
+      background: var(--white); border: 1px solid var(--border);
+      border-radius: 12px; padding: 18px 20px; box-shadow: var(--shadow);
+    }
+    .card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px; }
+    .card-title  { font-size: 13px; font-weight: 500; color: var(--text); }
+    .card-note   { font-size: 11px; color: var(--text3); margin-top: 2px; }
+    .card-tag    {
+      font-size: 11px; padding: 3px 9px; background: var(--bg2);
+      border: 1px solid var(--border); border-radius: 6px; color: var(--text3); white-space: nowrap;
+    }
+    .card-tag.red  { background: var(--red-bg);  border-color: var(--red-bd);  color: var(--red-tx); }
+    .card-tag.warn { background: var(--warn-bg); border-color: var(--warn-bd); color: var(--warn-tx); }
+    .chart-wrap { position: relative; }
+
+    /* ─── STATUS BADGE ─── */
+    .status { display: inline-block; font-size: 11px; padding: 3px 9px; border-radius: 20px; font-weight: 500; }
+    .status.ok   { background: var(--ok-bg);   border: 1px solid var(--ok-bd);   color: var(--ok-tx); }
+    .status.warn { background: var(--warn-bg);  border: 1px solid var(--warn-bd); color: var(--warn-tx); }
+    .status.low  { background: var(--red-bg);   border: 1px solid var(--red-bd);  color: var(--red-tx); }
+
+    /* ─── SKU ALERT TABLE ─── */
+    .sku-table { width: 100%; border-collapse: collapse; }
+    .sku-table th {
+      font-size: 10px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text3);
+      font-weight: 500; text-align: left; padding: 0 0 10px; border-bottom: 1px solid var(--border);
+    }
+    .sku-table th.right { text-align: right; }
+    .sku-table td {
+      font-size: 13px; padding: 8px 0; border-bottom: 1px solid var(--border);
+      color: var(--text2); vertical-align: middle;
+    }
+    .sku-table tr:last-child td { border-bottom: none; }
+    .sku-name  { color: var(--text); font-weight: 500; }
+    .sku-cat   { font-size: 11px; color: var(--text3); }
+    .sku-stock { font-weight: 500; }
+    .sku-stock.red  { color: var(--red-tx); }
+    .sku-stock.warn { color: var(--warn-tx); }
+    .sku-stock.ok   { color: var(--ok-tx); }
+    .sku-reorder { font-size: 11px; color: var(--text3); text-align: right; }
+    .sku-dos     { font-size: 12px; text-align: right; }
+    .sku-dos.red { color: var(--red-tx); font-weight: 500; }
+
+    /* ─── TURNOVER BARS ─── */
+    .turn-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .turn-row:last-child { margin-bottom: 0; }
+    .turn-lbl  { font-size: 12px; color: var(--text2); width: 90px; flex-shrink: 0; }
+    .turn-track { flex: 1; height: 8px; background: var(--bg3); border-radius: 4px; overflow: hidden; }
+    .turn-fill  { height: 100%; border-radius: 4px; }
+    .turn-val  { font-size: 12px; color: var(--text); width: 32px; text-align: right; flex-shrink: 0; }
+
+    /* ─── CATEGORY SUMMARY CARDS ─── */
+    .cat-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+    .cat-card {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px 14px; text-align: center;
+    }
+    .cat-name   { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px; }
+    .cat-skus   { font-family: 'DM Serif Display', serif; font-size: 20px; color: var(--text); margin-bottom: 4px; }
+    .cat-bar    { height: 4px; background: var(--bg3); border-radius: 2px; overflow: hidden; margin-bottom: 4px; }
+    .cat-fill   { height: 100%; border-radius: 2px; }
+    .cat-health { font-size: 11px; }
+
+    /* ─── REORDER TIMELINE ─── */
+    .timeline-row {
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 0; border-bottom: 1px solid var(--border);
+    }
+    .timeline-row:last-child { border-bottom: none; }
+    .tl-dot  { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .tl-sku  { font-size: 13px; color: var(--text); font-weight: 500; flex: 1; }
+    .tl-cat  { font-size: 11px; color: var(--text3); min-width: 80px; }
+    .tl-days { font-size: 12px; min-width: 60px; text-align: right; }
+    .tl-days.urgent { color: var(--red-tx); font-weight: 500; }
+    .tl-days.warn   { color: var(--warn-tx); }
+    .tl-days.ok     { color: var(--ok-tx); }
+
+    /* ─── FOOTER ─── */
+    .footer-note {
+      text-align: center; font-size: 12px; color: var(--text3);
+      margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--border);
+    }
+    .footer-note a { color: var(--accent); text-decoration: underline; }
+    .note-pill {
+      display: inline-block; font-size: 11px; background: var(--ok-bg);
+      border: 1px solid var(--ok-bd); color: var(--ok-tx);
+      border-radius: 20px; padding: 3px 12px; margin-bottom: 8px;
+    }
+
+    @media (max-width: 800px) {
+      main { padding: 16px; }
+      .kpi-row { grid-template-columns: repeat(2, 1fr); }
+      .row-2-1, .row-3 { grid-template-columns: 1fr; }
+      .cat-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="header-left">
+      <div class="avatar">TL</div>
+      <div>
+        <div class="header-title">Inventory Monitoring Dashboard</div>
+        <div class="header-sub">Portfolio Project · Power BI + Excel · Domain knowledge from QA/QC</div>
+      </div>
+    </div>
+    <div class="header-right">
+      <span class="hbadge alert">⚠ 8 SKUs Below Reorder Point</span>
+      <span class="hbadge ok">✓ 42 SKUs Healthy</span>
+      <span class="hbadge">50 Total SKUs</span>
+    </div>
+  </div>
+</header>
+
+<div class="filter-bar">
+  <div class="filter-inner">
+    <span class="filter-label">Category:</span>
+    <div class="filter-btns">
+      <button class="fbtn active">All</button>
+      <button class="fbtn">Electronics</button>
+      <button class="fbtn">Apparel</button>
+      <button class="fbtn">Furniture</button>
+      <button class="fbtn">Food</button>
+      <button class="fbtn">Tools</button>
+    </div>
+    <div class="sep"></div>
+    <span class="filter-label">View:</span>
+    <select class="cat-select">
+      <option>All Status</option>
+      <option>⚠ Low Stock Only</option>
+      <option>✓ Healthy Only</option>
+    </select>
+  </div>
+</div>
+
+<main>
+
+  <!-- KPI ROW -->
+  <div class="kpi-row">
+    <div class="kpi">
+      <div class="kpi-label">Total SKUs</div>
+      <div class="kpi-value">50</div>
+      <div class="kpi-delta">Across 5 categories</div>
+    </div>
+    <div class="kpi alert-card">
+      <div class="kpi-label">Low Stock Alert</div>
+      <div class="kpi-value">8</div>
+      <div class="kpi-delta red">Below reorder point</div>
+    </div>
+    <div class="kpi warn-card">
+      <div class="kpi-label">Approaching Reorder</div>
+      <div class="kpi-value">12</div>
+      <div class="kpi-delta warn">Within 7 days of threshold</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Avg Days of Supply</div>
+      <div class="kpi-value">18.4</div>
+      <div class="kpi-delta down">↓ 2.1 days vs last month</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Avg Turnover Rate</div>
+      <div class="kpi-value">4.2×</div>
+      <div class="kpi-delta up">↑ 0.3 vs last quarter</div>
+    </div>
+  </div>
+
+  <!-- ROW 1: Stock level bar + Donut -->
+  <div class="row-2-1">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Stock Level by Category</div>
+          <div class="card-note">% in stock vs maximum capacity · Reorder threshold at 25%</div>
+        </div>
+        <span class="card-tag red">8 items flagged</span>
+      </div>
+      <div class="chart-wrap" style="height:200px">
+        <canvas id="stockBarChart"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">SKU Status Distribution</div>
+          <div class="card-note">50 SKUs across all categories</div>
+        </div>
+      </div>
+      <div class="chart-wrap" style="height:200px">
+        <canvas id="statusDonut"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- ROW 2: Days of supply trend + Turnover + Reorder timeline -->
+  <div class="row-3">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Days of Supply — 6 Month Trend</div>
+          <div class="card-note">Avg across all SKUs</div>
+        </div>
+      </div>
+      <div class="chart-wrap" style="height:150px">
+        <canvas id="dosChart"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Turnover Rate by Category</div>
+          <div class="card-note">Higher = faster moving stock</div>
+        </div>
+      </div>
+      <div id="turnoverBars" style="padding-top:4px"></div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Reorder Urgency</div>
+          <div class="card-note">Top items by days remaining</div>
+        </div>
+        <span class="card-tag warn">Next 14 days</span>
+      </div>
+      <div id="reorderTimeline"></div>
+    </div>
+  </div>
+
+  <!-- ROW 3: Category summary cards -->
+  <div class="card row-1">
+    <div class="card-header">
+      <div>
+        <div class="card-title">Category Health Overview</div>
+        <div class="card-note">SKU count and average stock health per category</div>
+      </div>
+    </div>
+    <div class="cat-grid" id="catGrid"></div>
+  </div>
+
+  <!-- ROW 4: SKU Alert Table + Monthly stock chart -->
+  <div class="row-2-1">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">SKU Alert Detail</div>
+          <div class="card-note">Low stock items — sorted by days of supply remaining</div>
+        </div>
+        <span class="card-tag red">Needs attention</span>
+      </div>
+      <table class="sku-table">
+        <thead>
+          <tr>
+            <th>SKU</th>
+            <th>Category</th>
+            <th>Status</th>
+            <th>In Stock</th>
+            <th class="right">Reorder Pt.</th>
+            <th class="right">Days Left</th>
+          </tr>
+        </thead>
+        <tbody id="skuAlertBody"></tbody>
+      </table>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Monthly Stock Movement</div>
+          <div class="card-note">Units received vs units out</div>
+        </div>
+      </div>
+      <div class="chart-wrap" style="height:200px">
+        <canvas id="movementChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer-note">
+    <div class="note-pill">📦 Portfolio Project — Simulated 50-SKU Dataset</div><br>
+    Alert thresholds reflect real reorder-point logic from manufacturing QA/QC environments ·
+    Conditional color coding: red = below reorder point, amber = within 7 days ·
+    Power BI data model: fact table + category dimension table ·
+    <a href="https://www.thulananalytics.com" target="_blank">thulananalytics.com</a>
+  </div>
+
+</main>
+
+<script>
+  Chart.defaults.font.family = "'DM Sans', sans-serif";
+  Chart.defaults.color = '#8C8880';
+
+  const C = {
+    blue:   '#7BA7BC',
+    green:  '#A8C5B5',
+    amber:  '#C4A882',
+    rose:   '#D98B8B',
+    purple: '#9B8EC4',
+    red:    '#D08080',
+    border: 'rgba(44,42,39,0.11)',
+  };
+
+  // ── Stock level horizontal bar ──
+  const categories  = ['Electronics','Apparel','Furniture','Food','Tools'];
+  const stockLevels = [72, 55, 38, 22, 81];
+  const catColors   = [C.blue, C.green, C.amber, C.rose, C.purple];
+  const REORDER_LINE = 25;
+
+  new Chart(document.getElementById('stockBarChart'), {
+    type: 'bar',
+    indexAxis: 'y',
+    data: {
+      labels: categories,
+      datasets: [
+        {
+          label: '% In Stock',
+          data: stockLevels,
+          backgroundColor: stockLevels.map(v => v <= REORDER_LINE ? '#D9808880' : catColors[stockLevels.indexOf(v)] + 'CC'),
+          borderRadius: 4,
+        },
+        {
+          label: 'Reorder Threshold (25%)',
+          data: categories.map(() => REORDER_LINE),
+          type: 'line',
+          borderColor: C.amber,
+          borderWidth: 1.5,
+          borderDash: [5, 4],
+          pointRadius: 0,
+          fill: false,
+        }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'bottom', labels: { font: { size: 11 }, boxWidth: 10, padding: 10 } },
+        tooltip: { callbacks: { label: v => v.datasetIndex === 0 ? v.raw + '% in stock' : 'Reorder at ' + v.raw + '%' } },
+      },
+      scales: {
+        x: { max: 100, grid: { color: C.border }, ticks: { font: { size: 10 }, callback: v => v + '%' } },
+        y: { grid: { display: false }, ticks: { font: { size: 11 } } },
+      }
+    }
+  });
+
+  // ── Status donut ──
+  new Chart(document.getElementById('statusDonut'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Healthy (42)', 'Low Stock (8)', 'Near Reorder (12)'],
+      datasets: [{
+        data: [38, 8, 12],
+        backgroundColor: [C.green, C.rose, C.amber],
+        borderWidth: 0,
+        hoverOffset: 6,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      cutout: '60%',
+      plugins: {
+        legend: { position: 'bottom', labels: { font: { size: 11 }, boxWidth: 10, padding: 8 } },
+        tooltip: { callbacks: { label: v => v.label + ': ' + v.raw + ' SKUs' } },
+      }
+    }
+  });
+
+  // ── Days of supply 6-month trend (line) ──
+  new Chart(document.getElementById('dosChart'), {
+    type: 'line',
+    data: {
+      labels: ['Jan','Feb','Mar','Apr','May','Jun'],
+      datasets: [{
+        label: 'Avg Days of Supply',
+        data: [22.1, 21.4, 20.8, 19.6, 19.0, 18.4],
+        borderColor: C.blue,
+        backgroundColor: C.blue + '18',
+        borderWidth: 2,
+        pointRadius: 4,
+        pointBackgroundColor: C.blue,
+        tension: 0.35,
+        fill: true,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: v => v.raw + ' days' } } },
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { size: 10 } } },
+        y: { min: 15, grid: { color: C.border }, ticks: { font: { size: 10 }, callback: v => v + 'd' } },
+      }
+    }
+  });
+
+  // ── Turnover rate bars ──
+  const turnData = [
+    { cat: 'Food',        val: 6.8, max: 8, color: C.green },
+    { cat: 'Tools',       val: 5.2, max: 8, color: C.blue },
+    { cat: 'Electronics', val: 4.2, max: 8, color: C.blue },
+    { cat: 'Apparel',     val: 3.1, max: 8, color: C.amber },
+    { cat: 'Furniture',   val: 1.9, max: 8, color: C.rose },
+  ];
+  const tb = document.getElementById('turnoverBars');
+  turnData.forEach(t => {
+    tb.innerHTML += `<div class="turn-row">
+      <span class="turn-lbl">${t.cat}</span>
+      <div class="turn-track"><div class="turn-fill" style="width:${(t.val/t.max*100).toFixed(0)}%;background:${t.color}"></div></div>
+      <span class="turn-val">${t.val}×</span>
+    </div>`;
+  });
+
+  // ── Reorder urgency timeline ──
+  const urgency = [
+    { sku: 'SKU-F04',  cat: 'Food',      days: 3,  level: 'urgent' },
+    { sku: 'SKU-F11',  cat: 'Food',      days: 5,  level: 'urgent' },
+    { sku: 'SKU-A22',  cat: 'Apparel',   days: 6,  level: 'urgent' },
+    { sku: 'SKU-E08',  cat: 'Apparel',   days: 8,  level: 'warn'   },
+    { sku: 'SKU-T03',  cat: 'Tools',     days: 9,  level: 'warn'   },
+    { sku: 'SKU-E15',  cat: 'Electronics',days: 11, level: 'warn'  },
+    { sku: 'SKU-F02',  cat: 'Furniture', days: 12, level: 'warn'   },
+  ];
+  const dotColor = { urgent: '#D98B8B', warn: '#C4A882', ok: '#A8C5B5' };
+  const rl = document.getElementById('reorderTimeline');
+  urgency.forEach(u => {
+    rl.innerHTML += `<div class="timeline-row">
+      <div class="tl-dot" style="background:${dotColor[u.level]}"></div>
+      <span class="tl-sku">${u.sku}</span>
+      <span class="tl-cat">${u.cat}</span>
+      <span class="tl-days ${u.level}">${u.days}d left</span>
+    </div>`;
+  });
+
+  // ── Category health grid ──
+  const catData = [
+    { name: 'Electronics', skus: 12, health: 72, color: C.blue,   status: 'Healthy',  sc: 'ok' },
+    { name: 'Apparel',     skus: 14, health: 55, color: C.green,  status: 'Moderate', sc: 'warn' },
+    { name: 'Furniture',   skus: 8,  health: 38, color: C.amber,  status: 'Low',      sc: 'low' },
+    { name: 'Food',        skus: 10, health: 22, color: C.rose,   status: 'Critical', sc: 'low' },
+    { name: 'Tools',       skus: 6,  health: 81, color: C.purple, status: 'Healthy',  sc: 'ok' },
+  ];
+  const cg = document.getElementById('catGrid');
+  catData.forEach(c => {
+    cg.innerHTML += `<div class="cat-card">
+      <div class="cat-name">${c.name}</div>
+      <div class="cat-skus">${c.skus}</div>
+      <div class="cat-bar"><div class="cat-fill" style="width:${c.health}%;background:${c.color}"></div></div>
+      <div class="cat-health"><span class="status ${c.sc}">${c.status}</span></div>
+    </div>`;
+  });
+
+  // ── SKU alert table ──
+  const skus = [
+    { sku:'SKU-F04',  cat:'Food',        status:'low',  stock:42,  reorder:200, days:3 },
+    { sku:'SKU-F11',  cat:'Food',        status:'low',  stock:28,  reorder:150, days:5 },
+    { sku:'SKU-A22',  cat:'Apparel',     status:'low',  stock:15,  reorder:80,  days:6 },
+    { sku:'SKU-E08',  cat:'Apparel',     status:'warn', stock:62,  reorder:100, days:8 },
+    { sku:'SKU-T03',  cat:'Tools',       status:'warn', stock:88,  reorder:120, days:9 },
+    { sku:'SKU-E15',  cat:'Electronics', status:'warn', stock:110, reorder:200, days:11 },
+    { sku:'SKU-F02',  cat:'Furniture',   status:'warn', stock:6,   reorder:20,  days:12 },
+    { sku:'SKU-A09',  cat:'Apparel',     status:'low',  stock:19,  reorder:60,  days:4 },
+  ];
+  const statusMap = { low:'Low Stock', warn:'Near Reorder', ok:'Healthy' };
+  const sb = document.getElementById('skuAlertBody');
+  skus.forEach(s => {
+    sb.innerHTML += `<tr>
+      <td class="sku-name">${s.sku}</td>
+      <td class="sku-cat">${s.cat}</td>
+      <td><span class="status ${s.status}">${statusMap[s.status]}</span></td>
+      <td class="sku-stock ${s.status === 'low' ? 'red' : s.status === 'warn' ? 'warn' : 'ok'}">${s.stock} units</td>
+      <td class="sku-reorder">${s.reorder}</td>
+      <td class="sku-dos ${s.days <= 6 ? 'red' : ''}">${s.days}d</td>
+    </tr>`;
+  });
+
+  // ── Monthly stock movement ──
+  new Chart(document.getElementById('movementChart'), {
+    type: 'bar',
+    data: {
+      labels: ['Jan','Feb','Mar','Apr','May','Jun'],
+      datasets: [
+        {
+          label: 'Units Received',
+          data: [1240, 980, 1100, 860, 1050, 920],
+          backgroundColor: C.green + 'BB',
+          borderRadius: 3,
+        },
+        {
+          label: 'Units Out',
+          data: [1080, 1020, 1160, 940, 1140, 1010],
+          backgroundColor: C.rose + 'BB',
+          borderRadius: 3,
+        }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'bottom', labels: { font: { size: 11 }, boxWidth: 10, padding: 8 } },
+        tooltip: { callbacks: { label: v => v.dataset.label + ': ' + v.raw + ' units' } },
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { size: 10 } } },
+        y: { grid: { color: C.border }, ticks: { font: { size: 10 }, callback: v => v.toLocaleString() } },
+      }
+    }
+  });
+</script>
+</body>
+</html>
